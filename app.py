@@ -322,8 +322,23 @@ def train_encoder(index, epochs=70, batch=96, seed=11, log=None):
     return enc
 
 class Engine:
-    def __init__(self, docs, log=print):
+    def __init__(self, docs, log=print, frozen=None):
         self.docs = docs
+        if frozen is not None:
+            idx = Index.__new__(Index)
+            idx.docs = docs
+            idx.passages = frozen['passages']
+            idx.vocab = frozen['vocab']
+            idx.idf = frozen['idf']
+            idx.X = frozen['X']
+            self.index = idx
+            enc = Encoder(frozen['X'].shape[1])
+            enc.W1 = frozen['W1']; enc.b1 = frozen['b1']
+            enc.W2 = frozen['W2']; enc.b2 = frozen['b2']
+            self.enc = enc
+            self.P = frozen['P']
+            log('loaded frozen index: %d articles, %d passages' % (len(docs), len(idx.passages)))
+            return
         log(f'building index over {len(docs)} articles')
         self.index = Index(docs)
         log(f'passages: {len(self.index.passages)}, vocab: {len(self.index.vocab)}')
@@ -420,10 +435,32 @@ def log(msg):
     print(f'[riwaq-api] {msg}', flush=True)
 
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def load_frozen():
+    npz = os.path.join(HERE, 'index.npz')
+    meta = os.path.join(HERE, 'index_meta.json')
+    if not (os.path.exists(npz) and os.path.exists(meta)):
+        return None
+    z = np.load(npz)
+    m = json.load(open(meta, encoding='utf-8'))
+    frozen = {'X': z['X'], 'idf': z['idf'], 'W1': z['W1'], 'b1': z['b1'],
+              'W2': z['W2'], 'b2': z['b2'], 'P': z['P'],
+              'vocab': {k: i for i, k in enumerate(m['vocab'])},
+              'passages': m['passages']}
+    return m['docs'], frozen
+
+
 def build():
     t0 = time.time()
-    docs = load_corpus(log=log)
-    eng = Engine(docs, log=log)
+    frozen = load_frozen()
+    if frozen is not None:
+        docs, fr = frozen
+        eng = Engine(docs, log=log, frozen=fr)
+    else:
+        docs = load_corpus(log=log)
+        eng = Engine(docs, log=log)
     STATE['engine'] = eng
     STATE['articles'] = len(docs)
     STATE['passages'] = len(eng.index.passages)

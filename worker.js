@@ -64,7 +64,11 @@ async function handleAsk(request, env) {
     return json({ refused: true, answer: REFUSAL, sources: [], nearest: (res.nearest || []).slice(0, 3) }, 200);
   }
   const answer = await compose(question, res.context || '', env);
-  if (!answer || answer.includes(REFUSAL)) {
+  if (!answer) {
+    // Workers AI failed or timed out — that is NOT a refusal.
+    return json({ busy: true, answer: 'الخدمة مشغولة، جرّب تاني بعد لحظات.', sources: [] }, 200);
+  }
+  if (answer.includes(REFUSAL)) {
     return json({ refused: true, answer: REFUSAL, sources: [], nearest: sources }, 200);
   }
   return json({ answer, sources }, 200);

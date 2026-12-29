@@ -73,8 +73,11 @@ async function handleAsk(request, env) {
   const keep = all.filter(s => (s.score || 0) >= Math.max(0.35, top * 0.78));
   const sources = (keep.length ? keep : all.slice(0, 1)).slice(0, 3)
     .map(s => ({ title: s.title, url: s.url, section: s.section }));
+  if (res.direct_answer) {
+    return json({ answer: res.direct_answer, sources }, 200);
+  }
   if (!res.answerable) {
-    return json({ refused: true, answer: REFUSAL, sources: [], nearest: (res.nearest || []).slice(0, 3) }, 200);
+    return json({ refused: true, answer: REFUSAL, sources: [], suggestions: (res.suggestions || []).slice(0, 3) }, 200);
   }
   const ctx = res.context || '';
   const answer = await compose(question, ctx, env, body.model, false);

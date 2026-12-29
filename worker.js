@@ -107,7 +107,7 @@ const PAGE = `<!doctype html>
 :root{--paper:#FBF6EC;--paper2:#F2E8D7;--card:#FFFDF8;--ink:#181410;--ink2:#463D33;--muted:#8B7C66;--line:#E6DAC4;--terra:#B4492A;--forest:#1F4B41;--gold:#96701C;--shadow:0 1px 2px rgba(24,20,16,.05),0 14px 30px -18px rgba(24,20,16,.35);--r:18px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;font-size:16.5px;line-height:1.75;background-image:radial-gradient(rgba(24,20,16,.022) 1px,transparent 1px);background-size:22px 22px}
-.wrap{max-width:720px;margin:0 auto;padding:16px 14px 40px}
+.wrap{max-width:720px;margin:0 auto;padding:16px 14px 120px}
 .top{display:flex;align-items:center;gap:10px;padding:6px 0 14px;border-bottom:1px solid var(--line);margin-bottom:16px}
 .top a{color:var(--forest);text-decoration:none;font-weight:600;font-size:15px}
 .top .brand{font-family:'Noto Kufi Arabic',sans-serif;font-size:19px;color:var(--terra);margin-inline-start:auto}

@@ -164,6 +164,9 @@ button[disabled]{opacity:.55;cursor:default}
 .msg.busy{background:var(--paper2);border-style:dashed;border-color:#D9C7A8}
 .msg.busy .retry{margin-top:8px;padding:8px 16px;border-radius:12px;border:1px solid var(--forest);background:transparent;color:var(--forest);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .msg.busy .retry:hover{background:#F0E7D6}
+.near b{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.sugg{display:block;width:100%;text-align:right;margin:6px 0;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--forest);font:inherit;font-size:13.5px;cursor:pointer}
+.sugg:hover{background:#F3EADB}
 </style></head>
 <body><div class="wrap">
 <div class="top"><a href="https://riwaq-ar.pages.dev/">← رُواق</a><span class="brand">رُواق</span></div>
@@ -196,7 +199,7 @@ async function send(text){
     if(j.busy){bubbleBusy(text);return;}
     if(j.refused){
       let html='<p>'+esc(j.answer)+'</p>';
-      if(j.nearest&&j.nearest.length){html+='<div class="near">قريب من ده: '+j.nearest.map(s=>'<a href="'+s.url+'" target="_blank" rel="noopener">'+esc(s.title)+'</a>').join(' · ')+'</div>';}
+      if(j.suggestions&&j.suggestions.length){html+='<div class="near"><b>جرّب تسألني عن:</b>'+j.suggestions.map(function(t){return '<button type="button" class="sugg" data-q="'+esc(t)+'">'+esc(t)+'</button>';}).join('')+'</div>';}
       add('bot',html);return;
     }
     let html='<p>'+esc(j.answer)+'</p>';
@@ -205,6 +208,10 @@ async function send(text){
   }catch(err){wait.remove();bubbleBusy(text);}
   finally{clearTimeout(to);b.disabled=false;q.focus();}
 }
+chat.addEventListener('click',e=>{
+  const t=e.target.closest('.sugg');if(!t)return;
+  const text=t.getAttribute('data-q');add('me','<p>'+esc(text)+'</p>');send(text);
+});
 f.addEventListener('submit',e=>{
   e.preventDefault();const text=q.value.trim();if(text.length<3)return;
   q.value='';add('me','<p>'+esc(text)+'</p>');send(text);

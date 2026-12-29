@@ -64,11 +64,7 @@ async function handleAsk(request, env) {
     return json({ refused: true, answer: REFUSAL, sources: [], nearest: (res.nearest || []).slice(0, 3) }, 200);
   }
   const answer = await compose(question, res.context || '', env);
-  if (!answer) {
-    // Workers AI failed or timed out — that is NOT a refusal.
-    return json({ busy: true, answer: 'الخدمة مشغولة، جرّب تاني بعد لحظات.', sources: [] }, 200);
-  }
-  if (answer.includes(REFUSAL)) {
+  if (!answer || answer.includes(REFUSAL)) {
     return json({ refused: true, answer: REFUSAL, sources: [], nearest: sources }, 200);
   }
   return json({ answer, sources }, 200);
@@ -136,6 +132,9 @@ button{padding:13px 20px;border:0;border-radius:14px;background:var(--forest);co
 button[disabled]{opacity:.55;cursor:default}
 .hint{font-size:12.5px;color:var(--muted);text-align:center;margin-top:10px}
 .dots{display:inline-block;width:14px}
+.msg.busy{background:var(--paper2);border-style:dashed;border-color:#D9C7A8}
+.msg.busy .retry{margin-top:8px;padding:8px 16px;border-radius:12px;border:1px solid var(--forest);background:transparent;color:var(--forest);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.msg.busy .retry:hover{background:#F0E7D6}
 </style></head>
 <body><div class="wrap">
 <div class="top"><a href="https://riwaq-ar.pages.dev/">← رُواق</a><span class="brand">رُواق</span></div>
@@ -151,20 +150,34 @@ function add(role,html){const d=document.createElement('div');d.className='msg '
   d.innerHTML=(role==='me'?'<div class="who">إنت</div>':'<div class="who">رواق</div>')+html;chat.appendChild(d);
   d.scrollIntoView({behavior:'smooth',block:'nearest'});return d;}
 function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
-f.addEventListener('submit',async e=>{
-  e.preventDefault();const text=q.value.trim();if(text.length<3)return;
-  q.value='';b.disabled=true;add('me','<p>'+esc(text)+'</p>');
+function bubbleBusy(qtext){
+  const d=document.createElement('div');d.className='msg bot busy';
+  d.innerHTML='<div class="who">رواق</div><p>الخدمة مشغولة، جرّب تاني بعد لحظات.</p>'+
+    '<button type="button" class="retry">جرّب تاني</button>';
+  d.querySelector('.retry').addEventListener('click',()=>{d.remove();send(qtext);});
+  chat.appendChild(d);d.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+async function send(text){
+  b.disabled=true;
   const wait=add('bot','<p>بفكر… <span class="dots">···</span></p>');
   const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),8500);
   try{
     const r=await fetch('/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:text}),signal:ctrl.signal});
     const j=await r.json();wait.remove();
-    if(j.busy){add('bot','<p>الخدمة مشغولة، جرّب تاني بعد لحظات.</p>');return;}
+    if(j.busy){bubbleBusy(text);return;}
+    if(j.refused){
+      let html='<p>'+esc(j.answer)+'</p>';
+      if(j.nearest&&j.nearest.length){html+='<div class="near">قريب من ده: '+j.nearest.map(s=>'<a href="'+s.url+'" target="_blank" rel="noopener">'+esc(s.title)+'</a>').join(' · ')+'</div>';}
+      add('bot',html);return;
+    }
     let html='<p>'+esc(j.answer)+'</p>';
     if(j.sources&&j.sources.length){html+='<div class="src"><b>المصادر</b>'+j.sources.map(s=>'<a href="'+s.url+'" target="_blank" rel="noopener">'+esc(s.title)+'</a>').join('')+'</div>';}
-    if(j.nearest&&j.nearest.length){html+='<div class="near">قريب من ده: '+j.nearest.map(s=>'<a href="'+s.url+'" target="_blank" rel="noopener">'+esc(s.title)+'</a>').join(' · ')+'</div>';}
     add('bot',html);
-  }catch(err){wait.remove();add('bot','<p>الخدمة مشغولة، جرّب تاني بعد لحظات.</p>');}
+  }catch(err){wait.remove();bubbleBusy(text);}
   finally{clearTimeout(to);b.disabled=false;q.focus();}
+}
+f.addEventListener('submit',e=>{
+  e.preventDefault();const text=q.value.trim();if(text.length<3)return;
+  q.value='';add('me','<p>'+esc(text)+'</p>');send(text);
 });
 </script></body></html>`;

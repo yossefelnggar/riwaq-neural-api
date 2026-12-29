@@ -1,0 +1,160 @@
+// Riwaq — "اسأل رواق": proxy + chat page.
+// The API key never reaches the browser: it lives in env.RIWAQ_AI_KEY.
+
+const API = 'https://riwaq-neural-api.vercel.app';
+const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+const FALLBACK_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const REFUSAL = 'مفيش عندي معلومة عن ده في رواق.';
+const ALLOWED = ['https://riwaq-ar.pages.dev', 'https://riwaq-admin.pages.dev'];
+
+const SYSTEM = `أنت مساعد رواق. بتجاوب بالعربي المصري المبسّط، وبإجابة قصيرة (٤ جمل كتير).
+قاعدة واحدة صارمة: جاوب **بس** من المقاطع اللي هتوصلك. لو المقاطع مش فيها الإجابة، اكتب بالحرف: "${REFUSAL}" ومتضيفش أي معلومة من عندك.
+ممنوع تخترع أرقام أو أسماء أو مصادر. متقولش "حسب المصادر" ولا تكتب لينكات — اللينكات بتتضاف لوحدها.`;
+
+async function askApi(question, env) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(API + '/ask', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': env.RIWAQ_AI_KEY },
+      body: JSON.stringify({ question, k: 4 }),
+      signal: ctrl.signal,
+    });
+    if (!r.ok) return { error: 'api_' + r.status };
+    return await r.json();
+  } catch (e) {
+    return { error: 'api_timeout' };
+  } finally { clearTimeout(t); }
+}
+
+async function compose(question, ctx, env) {
+  const messages = [
+    { role: 'system', content: SYSTEM },
+    { role: 'user', content: `المقاطع:\n${ctx}\n\nالسؤال: ${question}` },
+  ];
+  for (const model of [MODEL, FALLBACK_MODEL]) {
+    try {
+      const out = await env.AI.run(model, { messages, max_tokens: 420, temperature: 0.2 });
+      const text = (out && (out.response || out.result || '')) || '';
+      if (text.trim()) return text.trim();
+    } catch (e) { /* try next model */ }
+  }
+  return '';
+}
+
+async function handleAsk(request, env) {
+  let body;
+  try { body = await request.json(); } catch (e) { return json({ error: 'bad_json' }, 400); }
+  const question = String(body.question || '').trim().slice(0, 500);
+  if (question.length < 3) return json({ error: 'question_required' }, 400);
+
+  const res = await askApi(question, env);
+  if (res.error) {
+    return json({ busy: true, answer: 'الخدمة مشغولة، جرّب تاني بعد لحظات.', sources: [] }, 200);
+  }
+  const sources = (res.sources || []).slice(0, 3).map(s => ({ title: s.title, url: s.url, section: s.section }));
+  if (!res.answerable) {
+    return json({ refused: true, answer: REFUSAL, sources: [], nearest: (res.nearest || []).slice(0, 3) }, 200);
+  }
+  const answer = await compose(question, res.context || '', env);
+  if (!answer || answer.includes(REFUSAL)) {
+    return json({ refused: true, answer: REFUSAL, sources: [], nearest: sources }, 200);
+  }
+  return json({ answer, sources }, 200);
+}
+
+function json(obj, status) {
+  return new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get('Origin');
+    if (origin && !ALLOWED.includes(origin) && origin !== url.origin) {
+      return json({ error: 'origin_not_allowed' }, 403);
+    }
+    if (url.pathname === '/api/ask') {
+      if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+      const out = await handleAsk(request, env);
+      if (origin) out.headers.set('Access-Control-Allow-Origin', origin);
+      return out;
+    }
+    if (url.pathname === '/' || url.pathname === '/ask') {
+      return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
+    return json({ error: 'not_found' }, 404);
+  },
+};
+
+const PAGE = `<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اسأل رواق · رُواق</title>
+<link rel="stylesheet" href="https://riwaq-ar.pages.dev/fonts.css">
+<style>
+:root{--paper:#FBF6EC;--paper2:#F2E8D7;--card:#FFFDF8;--ink:#181410;--ink2:#463D33;--muted:#8B7C66;--line:#E6DAC4;--terra:#B4492A;--forest:#1F4B41;--gold:#96701C;--shadow:0 1px 2px rgba(24,20,16,.05),0 14px 30px -18px rgba(24,20,16,.35);--r:18px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;font-size:16.5px;line-height:1.75;background-image:radial-gradient(rgba(24,20,16,.022) 1px,transparent 1px);background-size:22px 22px}
+.wrap{max-width:720px;margin:0 auto;padding:16px 14px 40px}
+.top{display:flex;align-items:center;gap:10px;padding:6px 0 14px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.top a{color:var(--forest);text-decoration:none;font-weight:600;font-size:15px}
+.top .brand{font-family:'Noto Kufi Arabic',sans-serif;font-size:19px;color:var(--terra);margin-inline-start:auto}
+h1{font-family:'Noto Kufi Arabic',sans-serif;font-size:24px;margin:6px 0 6px}
+.lead{font-size:14px;color:var(--muted);margin:0 0 16px;line-height:1.85}
+.chat{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
+.msg{padding:12px 14px;border-radius:var(--r);border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow);max-width:100%}
+.msg.me{background:var(--paper2);border-color:#E0D2B9;margin-inline-start:auto;max-width:88%}
+.msg.bot{max-width:96%}
+.msg .who{font-size:12px;color:var(--muted);margin-bottom:4px}
+.msg p{margin:0;font-size:15.5px;line-height:1.95;white-space:pre-wrap}
+.src{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:13.5px}
+.src b{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.src a{display:block;color:var(--forest);text-decoration:none;padding:3px 0}
+.src a:hover{text-decoration:underline}
+.near{margin-top:8px;font-size:13.5px;color:var(--ink2)}
+.near a{color:var(--forest);text-decoration:none}
+form{position:sticky;bottom:0;background:linear-gradient(to top,var(--paper) 70%,transparent);padding:10px 0 4px;display:flex;gap:8px}
+input[type=text]{flex:1;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:inherit;font-size:15px;color:var(--ink)}
+input[type=text]:focus{outline:2px solid #EADFC8;border-color:#DCCBB0}
+button{padding:13px 20px;border:0;border-radius:14px;background:var(--forest);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button[disabled]{opacity:.55;cursor:default}
+.hint{font-size:12.5px;color:var(--muted);text-align:center;margin-top:10px}
+.dots{display:inline-block;width:14px}
+</style></head>
+<body><div class="wrap">
+<div class="top"><a href="https://riwaq-ar.pages.dev/">← رُواق</a><span class="brand">رُواق</span></div>
+<h1>اسأل رواق</h1>
+<p class="lead">اسأل عن أي حاجة كتبناها في رواق. الإجابة بتتكوّن من نصوص مقالاتنا بس، وكل إجابة معاها لينكات المصادر.</p>
+<div class="chat" id="chat"></div>
+<form id="f"><input id="q" type="text" placeholder="اكتب سؤالك… مثال: كام كافيين في مشروب الطاقة؟" autocomplete="off"><button id="b" type="submit">اسأل</button></form>
+<p class="hint">الإجابات من مقالات رواق فقط — لو مش موجودة هنقولك.</p>
+</div>
+<script>
+const chat=document.getElementById('chat'),f=document.getElementById('f'),q=document.getElementById('q'),b=document.getElementById('b');
+function add(role,html){const d=document.createElement('div');d.className='msg '+role;
+  d.innerHTML=(role==='me'?'<div class="who">إنت</div>':'<div class="who">رواق</div>')+html;chat.appendChild(d);
+  d.scrollIntoView({behavior:'smooth',block:'nearest'});return d;}
+function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+f.addEventListener('submit',async e=>{
+  e.preventDefault();const text=q.value.trim();if(text.length<3)return;
+  q.value='';b.disabled=true;add('me','<p>'+esc(text)+'</p>');
+  const wait=add('bot','<p>بفكر… <span class="dots">···</span></p>');
+  const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),8500);
+  try{
+    const r=await fetch('/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:text}),signal:ctrl.signal});
+    const j=await r.json();wait.remove();
+    if(j.busy){add('bot','<p>الخدمة مشغولة، جرّب تاني بعد لحظات.</p>');return;}
+    let html='<p>'+esc(j.answer)+'</p>';
+    if(j.sources&&j.sources.length){html+='<div class="src"><b>المصادر</b>'+j.sources.map(s=>'<a href="'+s.url+'" target="_blank" rel="noopener">'+esc(s.title)+'</a>').join('')+'</div>';}
+    if(j.nearest&&j.nearest.length){html+='<div class="near">قريب من ده: '+j.nearest.map(s=>'<a href="'+s.url+'" target="_blank" rel="noopener">'+esc(s.title)+'</a>').join(' · ')+'</div>';}
+    add('bot',html);
+  }catch(err){wait.remove();add('bot','<p>الخدمة مشغولة، جرّب تاني بعد لحظات.</p>');}
+  finally{clearTimeout(to);b.disabled=false;q.focus();}
+});
+</script></body></html>`;

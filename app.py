@@ -86,6 +86,10 @@ def _post(path):
                 blocks.append(txt)
     text = '\n'.join(blocks)
     if len(text) < 400:
+        # some articles nest markup inside <article>; fall back to the whole page's paragraphs
+        blocks = [t for t in (_clean(m.group(1)) for m in re.finditer(r'<p[^>]*>(.*?)</p>', h, re.S)) if len(t) > 40]
+        text = '\n'.join(blocks)
+    if len(text) < 400:
         return None
     date = re.search(r'"datePublished":"([^"]+)"', h)
     return {'slug': path.split('/')[-1], 'url': BASE + path,
@@ -434,8 +438,10 @@ class Engine:
     def ask(self, q, k=4, refuse_score=0.30, refuse_cov=0.22):
         hit = self.site_intent(q)
         if hit:
-            return {'answerable': True, 'score': 1.0, 'coverage': 1.0, 'context': '',
-                    'passages': [], 'sources': hit['sources'], 'intent': hit['intent'],
+            return {'answerable': True, 'score': 1.0, 'coverage': 1.0,
+                    'context': hit['answer'], 'passages': [{'title': s['title'], 'url': s['url'], 'text': hit['answer']}
+                                                           for s in hit['sources'][:1]],
+                    'sources': hit['sources'], 'intent': hit['intent'],
                     'direct_answer': hit['answer']}
         hits = self.search(q, k=max(k, 8))
         top = hits[:k]

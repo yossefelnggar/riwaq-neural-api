@@ -44,7 +44,8 @@ async function compose(question, ctx, env, modelKey) {
     { role: 'user', content: `المقاطع:\n${ctx}\n\nالسؤال: ${question}` },
   ];
   const primary = OPEN_MODELS[modelKey] || OPEN_MODELS[DEFAULT_MODEL];
-  for (const model of [primary, '@cf/meta/llama-3.1-8b-instruct']) {
+  // Fallback: mistral-small-24b scored 5/5 inside + 5/5 refusals, unlike the small Llama models.
+  for (const model of [primary, OPEN_MODELS['mistral-small-24b']]) {
     try {
       const out = await env.AI.run(model, { messages, max_tokens: 420, temperature: 0.2 });
       const text = (out && (out.response || out.result || '')) || '';

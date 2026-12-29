@@ -2,8 +2,16 @@
 // The API key never reaches the browser: it lives in env.RIWAQ_AI_KEY.
 
 const API = 'https://riwaq-neural-api.vercel.app';
-const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-const FALLBACK_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+// Open-weight models only. `model` in the request body picks one (test hook, whitelisted).
+const OPEN_MODELS = {
+  'llama-3.3-70b': '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  'llama-3.1-8b': '@cf/meta/llama-3.1-8b-instruct',
+  'llama-3.2-3b': '@cf/meta/llama-3.2-3b-instruct',
+  'mistral-small-24b': '@cf/mistralai/mistral-small-3.1-24b-instruct',
+  'gemma-3-12b': '@cf/google/gemma-3-12b-it',
+  'llama-4-scout': '@cf/meta/llama-4-scout-17b-16e-instruct',
+};
+const DEFAULT_MODEL = 'llama-3.3-70b';
 const REFUSAL = 'مفيش عندي معلومة عن ده في رواق.';
 const ALLOWED = ['https://riwaq-ar.pages.dev', 'https://riwaq-admin.pages.dev'];
 
@@ -30,12 +38,13 @@ async function askApi(question, env) {
   } finally { clearTimeout(t); }
 }
 
-async function compose(question, ctx, env) {
+async function compose(question, ctx, env, modelKey) {
   const messages = [
     { role: 'system', content: SYSTEM },
     { role: 'user', content: `المقاطع:\n${ctx}\n\nالسؤال: ${question}` },
   ];
-  for (const model of [MODEL, FALLBACK_MODEL]) {
+  const primary = OPEN_MODELS[modelKey] || OPEN_MODELS[DEFAULT_MODEL];
+  for (const model of [primary, '@cf/meta/llama-3.1-8b-instruct']) {
     try {
       const out = await env.AI.run(model, { messages, max_tokens: 420, temperature: 0.2 });
       const text = (out && (out.response || out.result || '')) || '';
@@ -63,7 +72,7 @@ async function handleAsk(request, env) {
   if (!res.answerable) {
     return json({ refused: true, answer: REFUSAL, sources: [], nearest: (res.nearest || []).slice(0, 3) }, 200);
   }
-  const answer = await compose(question, res.context || '', env);
+  const answer = await compose(question, res.context || '', env, body.model);
   if (!answer || answer.includes(REFUSAL)) {
     return json({ refused: true, answer: REFUSAL, sources: [], nearest: sources }, 200);
   }

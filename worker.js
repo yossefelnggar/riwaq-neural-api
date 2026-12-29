@@ -126,7 +126,7 @@ h1{font-family:'Noto Kufi Arabic',sans-serif;font-size:24px;margin:6px 0 6px}
 .near{margin-top:8px;font-size:13.5px;color:var(--ink2)}
 .near a{color:var(--forest);text-decoration:none}
 form{position:sticky;bottom:0;background:linear-gradient(to top,var(--paper) 70%,transparent);padding:10px 0 4px;display:flex;gap:8px}
-input[type=text]{flex:1;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:inherit;font-size:15px;color:var(--ink)}
+input[type=text]{flex:1;min-width:0;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:inherit;font-size:15px;color:var(--ink)}
 input[type=text]:focus{outline:2px solid #EADFC8;border-color:#DCCBB0}
 button{padding:13px 20px;border:0;border-radius:14px;background:var(--forest);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 button[disabled]{opacity:.55;cursor:default}

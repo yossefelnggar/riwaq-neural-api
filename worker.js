@@ -7,9 +7,11 @@ const FALLBACK_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const REFUSAL = 'مفيش عندي معلومة عن ده في رواق.';
 const ALLOWED = ['https://riwaq-ar.pages.dev', 'https://riwaq-admin.pages.dev'];
 
-const SYSTEM = `أنت مساعد رواق. بتجاوب بالعربي المصري المبسّط، وبإجابة قصيرة (٤ جمل كتير).
-قاعدة واحدة صارمة: جاوب **بس** من المقاطع اللي هتوصلك. لو المقاطع مش فيها الإجابة، اكتب بالحرف: "${REFUSAL}" ومتضيفش أي معلومة من عندك.
-ممنوع تخترع أرقام أو أسماء أو مصادر. متقولش "حسب المصادر" ولا تكتب لينكات — اللينكات بتتضاف لوحدها.`;
+const SYSTEM = `أنت مساعد رواق. بتجاوب بالعربي المصري المبسّط.
+اكتب إجابة واحدة متصلة من جملتين لثلاث جمل، فيها الرقم أو المعلومة اللي بتجاوب السؤال مباشرة.
+متحطش عناوين ولا نقط ولا قوايم، ومتنقلش نص المقطع حرفيًا.
+قاعدة صارمة: جاوب بس من المقاطع اللي هتوصلك. لو المقاطع مش فيها الإجابة اكتب بالحرف: "${REFUSAL}" ومتضيفش أي حاجة من عندك.
+ممنوع تخترع أرقام أو أسماء أو مصادر، ومتكتبش لينكات — بتتضاف لوحدها.`;
 
 async function askApi(question, env) {
   const ctrl = new AbortController();
@@ -53,7 +55,11 @@ async function handleAsk(request, env) {
   if (res.error) {
     return json({ busy: true, answer: 'الخدمة مشغولة، جرّب تاني بعد لحظات.', sources: [] }, 200);
   }
-  const sources = (res.sources || []).slice(0, 3).map(s => ({ title: s.title, url: s.url, section: s.section }));
+  const all = res.sources || [];
+  const top = all.length ? (all[0].score || 0) : 0;
+  const keep = all.filter(s => (s.score || 0) >= Math.max(0.35, top * 0.78));
+  const sources = (keep.length ? keep : all.slice(0, 1)).slice(0, 3)
+    .map(s => ({ title: s.title, url: s.url, section: s.section }));
   if (!res.answerable) {
     return json({ refused: true, answer: REFUSAL, sources: [], nearest: (res.nearest || []).slice(0, 3) }, 200);
   }

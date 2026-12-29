@@ -400,34 +400,36 @@ class Engine:
         return hit / tot if tot else 0.0
 
 
-SITE = 'https://riwaq-ar.pages.dev'
+    def site_intent(self, q):
+        """Questions about Riwaq itself are answered from the site's own data, not the model."""
+        t = norm(q)
 
-def site_intent(self, q):
-    """Questions about Riwaq itself are answered from the site's own data, not the model."""
-    t = norm(q)
-    def newest(n=3):
-        ds = sorted(self.docs, key=lambda d: d.get('date', ''), reverse=True)[:n]
-        return [{'title': d['title'], 'url': d['url'], 'section': d.get('section', '')} for d in ds]
-    if any(k in t for k in ('افضل مقال', 'احسن مقال', 'افضل مقالات', 'احسن مقالات', 'افضل مقاله')):
-        ds = newest(3)
-        return {'answer': 'مفيش عندي أرقام مشاهدات، بس دي أحدث ٣ مقالات في رواق: ' + ' · '.join(d['title'] for d in ds), 'sources': ds, 'intent': 'best_article'}
-    if any(k in t for k in ('اخر مقال', 'احدث مقال', 'اخر المقالات', 'احدث المقالات', 'الجديد عندكم', 'اخر حاجه')):
-        ds = newest(3)
-        return {'answer': 'أحدث ٣ مقالات في رواق: ' + ' · '.join(d['title'] for d in ds), 'sources': ds, 'intent': 'latest'}
-    if any(k in t for k in ('اقسام', 'مواضيعكم', 'بتنشروا', 'بتكتبوا في', 'فيه اقسام')):
-        from collections import Counter
-        c = Counter(d.get('section', '') for d in self.docs if d.get('section'))
-        return {'answer': 'رواق فيه ٤ أقسام: ' + ' · '.join('%s (%d مقال)' % (k, v) for k, v in c.most_common()), 'sources': [], 'intent': 'sections'}
-    if any(k in t for k in ('مين بيكتب', 'مين الكاتب', 'الفريق', 'مين بيحرر', 'مين صاحب رواق', 'مين عمل رواق', 'مين بينشر')):
-        return {'answer': 'الكتابة في رواق باسم «فريق التحرير — رُواق»، وأي قارئ يقدر يبعت مقال من صفحة «اكتب مقالًا» وبيراجَع قبل النشر.',
-                'sources': [{'title': 'فريق التحرير — رُواق', 'url': SITE + '/author/team', 'section': ''}], 'intent': 'team'}
-    if any(k in t for k in ('كتب', 'مكتبه', 'مكتبة')):
-        return {'answer': 'عندنا مكتبة كتب جوه رواق — كتب في الملك العام تتقرأ على الموقع نفسه من غير ما تطلع بره.',
-                'sources': [{'title': 'مكتبة رُواق', 'url': SITE + '/books', 'section': ''}], 'intent': 'books'}
-    if any(k in t for k in ('عن رواق', 'ايه رواق', 'رواق ايه', 'رواق عباره عن')):
-        return {'answer': 'رُواق مجلة عربية للعلوم والاقتصاد والصحة وقصص النجاح — مقالات موثّقة بمصادر، وأدوات، ومكتبة.',
-                'sources': [{'title': 'عن رُواق', 'url': SITE + '/about', 'section': ''}], 'intent': 'about'}
-    return None
+        def newest(n=3):
+            ds = sorted(self.docs, key=lambda d: d.get('date', ''), reverse=True)[:n]
+            return [{'title': d['title'], 'url': d['url'], 'section': d.get('section', '')} for d in ds]
+
+        if any(k in t for k in ('افضل مقال', 'احسن مقال', 'افضل مقالات', 'احسن مقالات', 'افضل مقاله')):
+            ds = newest(3)
+            return {'answer': 'مفيش عندي أرقام مشاهدات، بس دي أحدث ٣ مقالات في رواق: ' + ' · '.join(d['title'] for d in ds),
+                    'sources': ds, 'intent': 'best_article'}
+        if any(k in t for k in ('اخر مقال', 'احدث مقال', 'اخر المقالات', 'احدث المقالات', 'الجديد عندكم', 'اخر حاجه')):
+            ds = newest(3)
+            return {'answer': 'أحدث ٣ مقالات في رواق: ' + ' · '.join(d['title'] for d in ds), 'sources': ds, 'intent': 'latest'}
+        if any(k in t for k in ('اقسام', 'مواضيعكم', 'بتنشروا', 'بتكتبوا في', 'فيه اقسام')):
+            from collections import Counter
+            c = Counter(d.get('section', '') for d in self.docs if d.get('section'))
+            return {'answer': 'رواق فيه ٤ أقسام: ' + ' · '.join('%s (%d مقال)' % (k, v) for k, v in c.most_common()),
+                    'sources': [], 'intent': 'sections'}
+        if any(k in t for k in ('مين بيكتب', 'مين الكاتب', 'الفريق', 'مين بيحرر', 'مين صاحب رواق', 'مين عمل رواق', 'مين بينشر')):
+            return {'answer': 'الكتابة في رواق باسم «فريق التحرير — رُواق»، وأي قارئ يقدر يبعت مقال من صفحة «اكتب مقالًا» وبيراجَع قبل النشر.',
+                    'sources': [{'title': 'فريق التحرير — رُواق', 'url': SITE + '/author/team', 'section': ''}], 'intent': 'team'}
+        if any(k in t for k in ('كتب', 'مكتبه', 'مكتبة')):
+            return {'answer': 'عندنا مكتبة كتب جوه رواق — كتب في الملك العام تتقرأ على الموقع نفسه من غير ما تطلع بره.',
+                    'sources': [{'title': 'مكتبة رُواق', 'url': SITE + '/books', 'section': ''}], 'intent': 'books'}
+        if any(k in t for k in ('عن رواق', 'ايه رواق', 'رواق ايه', 'رواق عباره عن')):
+            return {'answer': 'رُواق مجلة عربية للعلوم والاقتصاد والصحة وقصص النجاح — مقالات موثّقة بمصادر، وأدوات، ومكتبة.',
+                    'sources': [{'title': 'عن رُواق', 'url': SITE + '/about', 'section': ''}], 'intent': 'about'}
+        return None
 
     def ask(self, q, k=4, refuse_score=0.30, refuse_cov=0.22):
         hit = self.site_intent(q)
@@ -462,7 +464,8 @@ def site_intent(self, q):
 
 API_KEY = os.environ.get('RIWAQ_API_KEY', '')
 ALLOWED_ORIGINS = {'https://riwaq-ar.pages.dev', 'https://riwaq-admin.pages.dev'}
-VERSION = '1.1.0'
+VERSION = '1.2.0'
+SITE = 'https://riwaq-ar.pages.dev'
 NEAREST_MIN = 0.42  # similarity floor for 'nearest articles' suggestions
 STATE = {'engine': None, 'built_at': None, 'articles': 0, 'passages': 0, 'boot_seconds': None}
 

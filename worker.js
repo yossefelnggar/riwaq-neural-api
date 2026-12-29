@@ -38,9 +38,12 @@ async function askApi(question, env) {
   } finally { clearTimeout(t); }
 }
 
-async function compose(question, ctx, env, modelKey) {
+async function compose(question, ctx, env, modelKey, strict) {
+  const sys = strict
+    ? SYSTEM + '\nملاحظة مهمة: الإجابة موجودة فعلًا في المقاطع دي. اقتبس الرقم أو المعلومة منها ومتكتبش جملة الرفض.'
+    : SYSTEM;
   const messages = [
-    { role: 'system', content: SYSTEM },
+    { role: 'system', content: sys },
     { role: 'user', content: `المقاطع:\n${ctx}\n\nالسؤال: ${question}` },
   ];
   const primary = OPEN_MODELS[modelKey] || OPEN_MODELS[DEFAULT_MODEL];
@@ -73,9 +76,25 @@ async function handleAsk(request, env) {
   if (!res.answerable) {
     return json({ refused: true, answer: REFUSAL, sources: [], nearest: (res.nearest || []).slice(0, 3) }, 200);
   }
-  const answer = await compose(question, res.context || '', env, body.model);
-  if (!answer || answer.includes(REFUSAL)) {
-    return json({ refused: true, answer: REFUSAL, sources: [], nearest: sources }, 200);
+  const ctx = res.context || '';
+  const answer = await compose(question, ctx, env, body.model, false);
+  if (!answer) {
+    // Workers AI failed or timed out — that is NOT a refusal.
+    return json({ busy: true, answer: 'الخدمة مشغولة، جرّب تاني بعد لحظات.', sources: [] }, 200);
+  }
+  if (answer.includes(REFUSAL)) {
+    // The server said answerable=true, so a refusal here is the model's mistake.
+    console.log('model_refusal_retry', question);
+    const retry = await compose(question, ctx, env, body.model, true);
+    if (retry && !retry.includes(REFUSAL)) {
+      return json({ answer: retry, sources }, 200);
+    }
+    const quote = ((res.passages || [])[0] || {}).text || '';
+    if (quote) {
+      console.log('model_refusal_quote_fallback', question);
+      return json({ answer: quote, sources, quoted: true }, 200);
+    }
+    return json({ busy: true, answer: 'الخدمة مشغولة، جرّب تاني بعد لحظات.', sources: [] }, 200);
   }
   return json({ answer, sources }, 200);
 }

@@ -70,7 +70,7 @@ async function handleAsk(request, env) {
   }
   const all = res.sources || [];
   const top = all.length ? (all[0].score || 0) : 0;
-  const keep = all.filter(s => (s.score || 0) >= Math.max(0.35, top * 0.78));
+  const keep = res.intent ? all : all.filter(s => (s.score || 0) >= Math.max(0.35, top * 0.78));
   const sources = (keep.length ? keep : all.slice(0, 1)).slice(0, 3)
     .map(s => ({ title: s.title, url: s.url, section: s.section }));
   if (res.direct_answer) {

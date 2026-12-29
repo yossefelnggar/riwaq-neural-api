@@ -482,6 +482,9 @@ app = FastAPI(title='Riwaq Neural API', version=VERSION, docs_url=None, redoc_ur
 
 @app.middleware('http')
 async def guard(request: Request, call_next):
+    path = request.scope.get('path', '')
+    if path.startswith('/api/index'):
+        request.scope['path'] = path[len('/api/index'):] or '/'
     origin = request.headers.get('origin')
     if origin and origin not in ALLOWED_ORIGINS:
         return JSONResponse({'error': 'origin_not_allowed'}, status_code=403)

@@ -427,7 +427,8 @@ class Engine:
 
 API_KEY = os.environ.get('RIWAQ_API_KEY', '')
 ALLOWED_ORIGINS = {'https://riwaq-ar.pages.dev', 'https://riwaq-admin.pages.dev'}
-VERSION = '1.0.0'
+VERSION = '1.1.0'
+NEAREST_MIN = 0.42  # similarity floor for 'nearest articles' suggestions
 STATE = {'engine': None, 'built_at': None, 'articles': 0, 'passages': 0, 'boot_seconds': None}
 
 
@@ -540,7 +541,9 @@ async def ask(request: Request, x_api_key: str = Header(default='')):
     res['took_ms'] = int((time.time() - t0) * 1000)
     res['question'] = q
     if not res['answerable']:
-        res['nearest'] = [{'title': s['title'], 'url': s['url'], 'section': s['section']} for s in res['sources'][:3]]
+        # Only suggest articles that are actually close; a far-off suggestion reads as broken.
+        near = [s for s in res['sources'][:3] if s.get('score', 0) >= NEAREST_MIN]
+        res['nearest'] = [{'title': s['title'], 'url': s['url'], 'section': s['section']} for s in near]
     return res
 
 

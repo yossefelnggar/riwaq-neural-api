@@ -1,5 +1,7 @@
 # Riwaq Neural API
 
+
+**Live site:** [riwaq-ar.pages.dev](https://riwaq-ar.pages.dev) · **API:** [riwaq-neural-api.vercel.app](https://riwaq-neural-api.vercel.app)
 A small **Python neural retrieval service** that answers questions **only from Riwaq's own articles**.
 
 * **No paid services.** No OpenAI key, no hosted vector DB, no GPU. Pure Python + numpy.
